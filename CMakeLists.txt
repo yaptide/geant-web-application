@@ -24,6 +24,9 @@ if (NOT XercesC_LIBRARY)
 endif()
 
 if (EMSCRIPTEN)
+        option(PACKAGE_DATASETS "Package Geant4 datasets" ON)
+        option(EMIT_TSD "Emit TypeScript declarations" ON)
+
         if (NOT  Geant4_DIR)
                 message( FATAL_ERROR "You must specify Geant4_DIR")
         endif()
@@ -32,22 +35,24 @@ if (EMSCRIPTEN)
                 message( FATAL_ERROR "You must specify PTL_DIR")
         endif()
 
-        if (NOT LAZY_GENERATOR)
-                message( FATAL_ERROR "You must specify LAZY_GENERATOR")
-        endif()
-
-        if (NOT DATASETS_SOURCE_DIR)
-                message( FATAL_ERROR "You must specify DATASETS_SOURCE_DIR")
-        endif()
-
-        if (NOT DATASETS_LIST)
-                message( FATAL_ERROR "You must specify DATASETS_LIST")
-        endif()
-
-        message()
-
-        if (NOT EMSCRIPTEN_FILE_PACKAGER)
-                message( FATAL_ERROR "You must specify EMSCRIPTEN_FILE_PACKAGER")
+        if (PACKAGE_DATASETS)
+                if (NOT LAZY_GENERATOR)
+                        message( FATAL_ERROR "You must specify LAZY_GENERATOR")
+                endif()
+        
+                if (NOT DATASETS_SOURCE_DIR)
+                        message( FATAL_ERROR "You must specify DATASETS_SOURCE_DIR")
+                endif()
+        
+                if (NOT DATASETS_LIST)
+                        message( FATAL_ERROR "You must specify DATASETS_LIST")
+                endif()
+        
+                message()
+        
+                if (NOT EMSCRIPTEN_FILE_PACKAGER)
+                        message( FATAL_ERROR "You must specify EMSCRIPTEN_FILE_PACKAGER")
+                endif()
         endif()
 
         find_package(Geant4 REQUIRED ui_all)
@@ -62,7 +67,9 @@ if (EMSCRIPTEN)
                          -s MODULARIZE=1 \
                          -s EXPORT_ES6=1 \
                          -s EXPORT_NAME=createWasmModule \
-                         -s TOTAL_MEMORY=512MB \
+                         -s INITIAL_MEMORY=64MB \
+                         -s ALLOW_MEMORY_GROWTH=1 \
+                         -s MAXIMUM_MEMORY=512MB \
                          -s ENVIRONMENT='worker' \
                          -s FORCE_FILESYSTEM  \
                          -s EXPORTED_RUNTIME_METHODS='[\"FS\", \"addFunction\"]' \
@@ -71,10 +78,13 @@ if (EMSCRIPTEN)
                          --pre-js ./setup_env.js \
                          -lembind")
 
-        target_link_options(geant4_wasm PRIVATE
-                --emit-tsd "geant4_wasm.d.ts"
-        )
+        if (EMIT_TSD)
+                target_link_options(geant4_wasm PRIVATE
+                        --emit-tsd "geant4_wasm.d.ts"
+                )
+        endif()
 
+        if (PACKAGE_DATASETS)
         set(DATASETS_TARGET_DIR "data")
         set(JS_TARGET_DIR "js")
 
@@ -120,6 +130,7 @@ if (EMSCRIPTEN)
                         COMMENT "Packaging dataset ${dataset} for Emscripten"
                 )
         endforeach(dataset ${DATASETS_LIST})
+        endif()
 else()
         find_package(Geant4 PATHS "/workspaces/cpp/geant4/install" REQUIRED ui_all)
 
